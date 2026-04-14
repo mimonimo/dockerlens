@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DockerLens — Docker Dashboard</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+</head>
+<body>
+    <!-- Sidebar -->
+    <nav id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">🐳</span>
+                <span class="logo-text">DockerLens</span>
+            </div>
+            <span class="version">v{{ version }}</span>
+        </div>
+
+        <div class="nav-items">
+            <a class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+                <span class="nav-icon">▣</span>
+                <span>Dashboard</span>
+            </a>
+            <a class="nav-item" data-view="containers" onclick="switchView('containers')">
+                <span class="nav-icon">⬡</span>
+                <span>Containers</span>
+                <span class="nav-badge" id="badge-containers">0</span>
+            </a>
+            <a class="nav-item" data-view="images" onclick="switchView('images')">
+                <span class="nav-icon">◉</span>
+                <span>Images</span>
+                <span class="nav-badge" id="badge-images">0</span>
+            </a>
+            <a class="nav-item" data-view="volumes" onclick="switchView('volumes')">
+                <span class="nav-icon">▤</span>
+                <span>Volumes</span>
+                <span class="nav-badge" id="badge-volumes">0</span>
+            </a>
+            <a class="nav-item" data-view="networks" onclick="switchView('networks')">
+                <span class="nav-icon">◈</span>
+                <span>Networks</span>
+                <span class="nav-badge" id="badge-networks">0</span>
+            </a>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="docker-info" id="docker-info">Docker Engine: checking...</div>
+        </div>
+    </nav>
+
+    <!-- Main content -->
+    <main id="main">
+        <!-- Dashboard View -->
+        <section id="view-dashboard" class="view active">
+            <div class="view-header">
+                <h1>Dashboard</h1>
+                <button class="btn btn-primary" onclick="refreshAll()">⟳ Refresh</button>
+            </div>
+
+            <div class="stats-grid" id="overview-stats">
+                <div class="stat-card" onclick="switchView('containers')">
+                    <div class="stat-icon containers">⬡</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="stat-containers">-</div>
+                        <div class="stat-label">Containers</div>
+                        <div class="stat-detail">
+                            <span class="dot green"></span> <span id="stat-running">0</span> running
+                            <span class="dot red"></span> <span id="stat-stopped">0</span> stopped
+                        </div>
+                    </div>
+                </div>
+                <div class="stat-card" onclick="switchView('images')">
+                    <div class="stat-icon images">◉</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="stat-images">-</div>
+                        <div class="stat-label">Images</div>
+                    </div>
+                </div>
+                <div class="stat-card" onclick="switchView('volumes')">
+                    <div class="stat-icon volumes">▤</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="stat-volumes">-</div>
+                        <div class="stat-label">Volumes</div>
+                    </div>
+                </div>
+                <div class="stat-card" onclick="switchView('networks')">
+                    <div class="stat-icon networks">◈</div>
+                    <div class="stat-info">
+                        <div class="stat-value" id="stat-networks">-</div>
+                        <div class="stat-label">Networks</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="view-header" style="margin-top: 24px;">
+                <h2>Running Containers</h2>
+            </div>
+            <div id="dashboard-containers" class="container-grid"></div>
+        </section>
+
+        <!-- Containers View -->
+        <section id="view-containers" class="view">
+            <div class="view-header">
+                <h1>Containers</h1>
+                <div class="view-actions">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="show-all-containers" checked onchange="loadContainers()">
+                        Show stopped
+                    </label>
+                    <button class="btn btn-primary" onclick="loadContainers()">⟳ Refresh</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table" id="containers-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;"></th>
+                            <th>Name</th>
+                            <th>Image</th>
+                            <th>Status</th>
+                            <th>Ports</th>
+                            <th>CPU</th>
+                            <th>Memory</th>
+                            <th style="width: 180px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="containers-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Images View -->
+        <section id="view-images" class="view">
+            <div class="view-header">
+                <h1>Images</h1>
+                <button class="btn btn-primary" onclick="loadImages()">⟳ Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table" id="images-table">
+                    <thead>
+                        <tr>
+                            <th>Repository : Tag</th>
+                            <th>ID</th>
+                            <th>Size</th>
+                            <th>Created</th>
+                            <th style="width: 100px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="images-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Volumes View -->
+        <section id="view-volumes" class="view">
+            <div class="view-header">
+                <h1>Volumes</h1>
+                <button class="btn btn-primary" onclick="loadVolumes()">⟳ Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table" id="volumes-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Driver</th>
+                            <th>Mount Point</th>
+                            <th style="width: 100px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="volumes-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Networks View -->
+        <section id="view-networks" class="view">
+            <div class="view-header">
+                <h1>Networks</h1>
+                <button class="btn btn-primary" onclick="loadNetworks()">⟳ Refresh</button>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table" id="networks-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>ID</th>
+                            <th>Driver</th>
+                            <th>Scope</th>
+                            <th>Containers</th>
+                        </tr>
+                    </thead>
+                    <tbody id="networks-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Log Viewer Modal -->
+    <div class="modal-overlay" id="log-modal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>📋 Logs — <span id="log-container-name"></span></h3>
+                <div class="modal-header-actions">
+                    <label class="toggle-label" style="font-size: 12px;">
+                        <input type="checkbox" id="log-autoscroll" checked>
+                        Auto-scroll
+                    </label>
+                    <button class="btn-icon" onclick="closeLogModal()">✕</button>
+                </div>
+            </div>
+            <div class="modal-body log-body">
+                <pre id="log-output" class="log-output"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Exec Terminal Modal -->
+    <div class="modal-overlay" id="exec-modal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>⬡ Terminal — <span id="exec-container-name"></span></h3>
+                <button class="btn-icon" onclick="closeExecModal()">✕</button>
+            </div>
+            <div class="modal-body exec-body">
+                <div id="exec-terminal"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inspect Modal -->
+    <div class="modal-overlay" id="inspect-modal">
+        <div class="modal modal-lg">
+            <div class="modal-header">
+                <h3>🔍 Inspect — <span id="inspect-container-name"></span></h3>
+                <button class="btn-icon" onclick="$('#inspect-modal').classList.remove('visible')">✕</button>
+            </div>
+            <div class="modal-body">
+                <pre id="inspect-output" class="inspect-output"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
